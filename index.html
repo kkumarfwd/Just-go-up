@@ -81,6 +81,12 @@
   #slapBoard li.me{color:#ffd23f}
   #slapBoard li.sm{font-weight:600;font-size:11px;opacity:.85;padding:0 0 0 8px}
   .tgrid{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:12px}
+  .tpick{margin:8px 0 2px;font:600 13px Inter,sans-serif;display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap}
+  .tpick .tsize{padding:6px 12px;font-size:14px}
+  .tpick .tsize:disabled{opacity:.35;cursor:not-allowed}
+  .szTag{font-size:10px;padding:1px 6px;border-radius:6px;background:#3dd6ff;color:#08202a;vertical-align:middle;margin-left:4px}
+  .szTag.giga{background:#ff5d73;color:#2a0810}
+  .szTag.long{background:#b9a0ff;color:#1c1030}
   .tsize{background:rgba(255,255,255,.08);border:2px solid transparent;border-radius:10px;padding:8px 16px;color:#fff;font:700 16px Inter,sans-serif;cursor:pointer}
   .tsize:hover{background:rgba(255,255,255,.15)}
   .tsize.mine{border-color:#ffd23f;color:#ffd23f}
@@ -250,9 +256,11 @@
     <div id="sRoom" class="hidden">
       <div class="sub" style="margin:4px 0">Room code: <b id="sRoomCode" style="font-family:Bungee,Impact,sans-serif;font-size:28px;color:#ff7a1a;font-weight:400"></b><br><small>your friends type this code in their Slap Battles menu (up to 10 players)</small></div>
       <div class="fine" id="sMode" style="margin-top:4px"></div>
+      <div class="tpick">pick your team:
+        <button class="tsize" id="sBlue" style="color:#3dd6ff">🔵 BLUE</button><button class="tsize" id="sRed" style="color:#ff5d73">🔴 RED</button><button class="tsize" id="sAny">🎲 ANY</button></div>
       <ul class="plist" id="sList"></ul>
       <div class="btns"><button class="btn" id="sStart">START DUEL</button><button class="btn alt" id="sLeave">LEAVE</button></div>
-      <div id="sWait" class="fine">waiting for the host to start… (the host picks the team size and course; you keep your own glove)</div>
+      <div id="sWait" class="fine">waiting for the host to start… (pick your team above · the host picks the team size and course · you keep your own glove)</div>
     </div>
     <div id="sNote" class="fine"></div>
     <div class="fine">LMB slap · RIGHT-CLICK glove ability · G change glove/course · L back to lobby</div>
@@ -1050,7 +1058,7 @@ function refreshPortalBests() {
 function resetPlats() {
   for (const p of plats) {
     p.x = p.home.x; p.y = p.home.y; p.z = p.home.z; p.active = true; p.trig = null; p.respawnAt = null; p.vy = 0;
-    p.mesh.visible = true; p.mesh.position.set(p.x, p.y, p.z); p.mesh.rotation.set(0, 0, 0);
+    p.mesh.visible = !p.strip; p.mesh.position.set(p.x, p.y, p.z); p.mesh.rotation.set(0, 0, 0);
     p.dodged = false; p.dodgeT = null; p.sinkOff = 0;
   }
   if (finalP) { finalP.active = false; finalP.mesh.visible = false; }
@@ -2413,23 +2421,32 @@ const DUEL_L = 22;                             // start pads at x = ±22, holes 
 const GLOVES = {
   default:  { name: 'Default',  ic: '🖐️', col: '#f4f4f4', need: 0,   power: 1.0,  reach: 2.0, cd: 0.7,  ab: null,      abCd: 0,  abDs: 'no ability. just a good, honest slap' },
   extended: { name: 'Extended', ic: '🫲', col: '#ffd23f', need: 15,  power: 0.85, reach: 3.4, cd: 0.8,  ab: null,      abCd: 0,  abDs: 'long reach, slightly weaker slaps' },
-  diamond:  { name: 'Diamond',  ic: '💎', col: '#8fe8ff', need: 30,  power: 1.15, reach: 2.0, cd: 1.0,  ab: 'diamond', abCd: 10, abDs: 'turn to diamond for 3s: can\'t be knocked back (or move)' },
   snooze:   { name: 'Snooze',   ic: '💤', col: '#b9a0ff', need: 50,  power: 0.9,  reach: 2.0, cd: 0.75, ab: 'snooze',  abCd: 10, abDs: 'your next slap puts them to sleep for 3s' },
   bull:     { name: 'Bull',     ic: '🐂', col: '#d23b3b', need: 75,  power: 1.0,  reach: 2.0, cd: 0.8,  ab: 'bull',    abCd: 8,  abDs: 'charge forward, slapping anyone in your way' },
   bomb:     { name: 'Bomb',     ic: '💣', col: '#4a4a55', need: 100, power: 0.9,  reach: 2.0, cd: 0.8,  ab: 'bomb',    abCd: 9,  abDs: 'lob a bomb that blasts anyone near it' },
   ghost:    { name: 'Ghost',    ic: '👻', col: '#e8e8ff', need: 150, power: 0.9,  reach: 2.0, cd: 0.75, ab: 'ghost',   abCd: 12, abDs: 'invisible for 4s: the bot ignores you (you can\'t slap)' },
   rocket:   { name: 'Rocket',   ic: '🚀', col: '#ff8a3d', need: 200, power: 1.6,  reach: 2.0, cd: 1.5,  ab: 'rocket',  abCd: 6,  abDs: 'huge slaps, slow swing. ability: rocket-jump' },
   magnet:   { name: 'Magnet',   ic: '🧲', col: '#ff3d6e', need: 300, power: 0.9,  reach: 2.0, cd: 0.8,  ab: 'magnet',  abCd: 10, abDs: 'yank your opponent toward you' },
-  swapper:  { name: 'Swapper',  ic: '🔄', col: '#3dffd8', need: 400, power: 0.9,  reach: 2.0, cd: 0.8,  ab: 'swap',    abCd: 12, abDs: 'swap places with your opponent' },
 };
 const GLOVE_KEYS = Object.keys(GLOVES);
-const BOT_GLOVES = ['default', 'extended', 'diamond', 'bull', 'bomb', 'rocket', 'magnet'];
+const BOT_GLOVES = ['default', 'extended', 'snooze', 'bull', 'bomb', 'rocket', 'magnet'];
 const SLAP_BOTS = [['Blox_Bob', 0], ['xX_Noob_Xx', 5], ['SpeedyKevin', 2], ['ProGamer2013', 4], ['Tilted_Tim', 3], ['SlapKing99', 7], ['GloveLord', 1],
                    ['BaconHair22', 6], ['ObbyQueen', 4], ['LagSpike', 3], ['NoobSlayer', 2], ['Glovey', 0]];
 
-// ---- 10 duel courses. Each lists the LEFT half (your side), from your start pad toward the middle;
+// ---- duel courses (20 regular, 10 LONG bridges, 10 BIG arenas). Each lists the LEFT half (your side), from your start pad toward the middle;
 //      the right half is a mirror image, so both sides are identical. [x, z, w, d, top, type?, opts?]
 //      Options: alt = second lane (not on the bot's route).
+// chain(a, b, w, d, gap, f): a row of w×d platforms filling x = a … b (a < b), edge gaps ≤ gap.
+// f.top / f.z / f.type / f.o are (i, n) → value; f.alt marks the row as a side lane (bots ignore it).
+function chain(a, b, w, d, gap, f = {}) {
+  const n = Math.max(1, Math.ceil((b - a) / (w + gap))), step = (b - a) / n, out = [];
+  for (let i = 0; i < n; i++) {
+    const o = Object.assign({}, f.o ? f.o(i, n) : {}, f.alt ? { alt: 1 } : {});
+    out.push([+(a + step * (i + 0.5)).toFixed(2), f.z ? f.z(i, n) : 0, w, d, f.top ? f.top(i, n) : 0, f.type ? f.type(i, n) : 'normal', o]);
+  }
+  return out;
+}
+const MOV = (amp, speed) => (i) => ({ axis: { x: 0, z: 1 }, amp, speed, phase: i * 1.7 });
 const SLAP_MAPS = [
   { name: 'Classic Bridge', ds: 'hop across, meet in the middle', col: 0x6cc070, mid: [6, 6, 0],
     half: [[-17.5, 0, 3, 3, 0.5], [-13.5, 0, 3, 3, 1], [-9.5, 0, 3, 3, 0.5], [-5.5, 0, 3, 3, 0]] },
@@ -2476,6 +2493,164 @@ const SLAP_MAPS = [
   { name: 'Total Chaos', ds: 'a bit of everything, all at once', col: 0x6a4f7a, mid: [6, 6, 2],
     half: [[-17.6, 0, 2.2, 2.2, 0, 'fake'], [-14.4, 0, 2.2, 2.2, 0.5, 'moving', { axis: { x: 0, z: 1 }, amp: 1.5, speed: 1.2, phase: 0.7 }], [-11.2, 0, 2.2, 2.2, 0.5, 'ice'],
            [-8, 0, 2, 2, 0, 'bounce'], [-4.3, 0, 2.4, 2.4, 2]] },
+  // ---------- LONG (start pads at ±38) ----------
+  { name: 'Grand Canyon', sz: 'LONG', ds: 'three lanes: the side ones crumble', col: 0xc7834f, L: 38, pad: [5, 12], mid: [10, 12, 0],
+    half: [...chain(-35.5, -5, 6.5, 2.2, 1.6),
+           ...chain(-35.5, -5, 2.4, 2.4, 1.5, { z: () => 4.5, top: i => 0.4 * (i % 2), type: () => 'fake', alt: 1 }),
+           ...chain(-35.5, -5, 2.4, 2.4, 1.5, { z: () => -4.5, top: i => 0.4 * ((i + 1) % 2), type: () => 'fake', alt: 1 })] },
+  { name: 'Floating Islands', sz: 'LONG', ds: 'hop between big sky islands', col: 0x5fb36a, L: 38, pad: [5, 8], mid: [10, 10, 0.5],
+    half: [[-33.2, 1, 1.6, 1.6, 0.5], [-28.4, 2, 5, 5, 1], [-23.6, 1, 1.6, 1.6, 1.5], [-18.8, -2, 5, 5, 2], [-14, -1, 1.6, 1.6, 1.5], [-9.2, 1, 5, 5, 1]] },
+  { name: 'Castle Siege', sz: 'LONG', ds: 'storm the walls, fight on the battlements', col: 0x8a8a96, L: 38, pad: [5, 8], mid: [10, 10, 5],
+    half: [[-33.1, 0, 2.4, 3, 1], [-29.5, 0, 2.4, 3, 2], [-25.9, 0, 2.4, 3, 3], [-22.3, 0, 2.4, 3, 4], [-18.7, 0, 2.4, 3, 5],
+           [-13.3, 0, 6, 2, 5], [-7.1, 0, 4, 4, 6],
+           ...chain(-35.5, -5, 2, 2, 1.6, { z: () => 3.6, alt: 1 })] },
+  { name: 'Highway', sz: 'LONG', ds: 'belts, traffic, and a tightrope shortcut', col: 0x4a4a58, L: 38, pad: [5, 9], mid: [10, 10, 0],
+    half: [[-30, 0, 8, 2.6, 0, 'conveyor', { belt: { x: -2.0, z: 0 } }], [-23, 0, 3, 3, 0], [-18.7, 0, 2.6, 2.6, 0, 'moving', { axis: { x: 0, z: 1 }, amp: 2.0, speed: 1.1, phase: 0 }],
+           [-14.4, 0, 3, 3, 0], [-8.4, 0, 6, 2.6, 0, 'conveyor', { belt: { x: -2.0, z: 0 } }],
+           [-20, 3.6, 28, 0.9, 0.6, 'normal', { alt: 1 }]] },
+  { name: 'Volcano', sz: 'LONG', ds: 'sinking lava rocks up to the crater', col: 0x6a1f12, glow: 0x5a1800, L: 38, pad: [5, 8], mid: [9, 9, 3],
+    half: [[-32.4, 0, 3, 3, 0.5], [-27.8, 0, 3, 3, 0.5, 'sink'], [-23.5, 0, 2.4, 2.4, 1, 'moving', { axis: { x: 0, z: 1 }, amp: 1.8, speed: 1.2, phase: 0 }],
+           [-19.2, 0, 3, 3, 1.5], [-14.6, 0, 3, 3, 1.5, 'sink'], [-10, 0, 3, 3, 2.2], [-6.2, 0, 2.4, 2.4, 2, 'moving', { axis: { x: 0, z: 1 }, amp: 1.5, speed: 1.4, phase: 1.3 }]] },
+  { name: 'The Colossus', sz: 'LONG', ds: 'big islands, side paths and a wide arena', col: 0xb8a07a, L: 38, pad: [5, 10], mid: [10, 12, 1],
+    half: [...chain(-35.5, -27.5, 2.6, 2.6, 1.5),
+           [-24.5, 0, 6, 6, 0.5],
+           ...chain(-21.5, -15, 3, 3, 1.5, { top: i => 0.5 + 0.5 * (i % 2) }),
+           [-12, 0, 6, 6, 1.5],
+           ...chain(-9, -5, 3, 2.6, 1.3, { top: () => 1.5, type: () => 'ice' }),
+           ...chain(-35.5, -5, 2, 2, 1.6, { z: () => 6, top: i => 0.6 * (i % 3), alt: 1 }),
+           ...chain(-35.5, -5, 2, 2, 1.6, { z: () => -6, top: i => 0.6 * ((i + 1) % 3), alt: 1 })] },
+  { name: 'Endless Bridge', sz: 'LONG', ds: 'a long bridge of everything', col: 0x7a6a5a, L: 38, pad: [5, 8], mid: [10, 10, 0],
+    half: [...chain(-35.5, -29, 3, 2.4, 1.5),
+           ...chain(-29, -23, 4, 2.4, 1.5, { type: () => 'ice' }),
+           ...chain(-23, -17, 2.2, 2.2, 1.5, { type: () => 'fake' }),
+           ...chain(-17, -11, 2.4, 2.4, 1.6, { type: () => 'moving', o: MOV(1.6, 1.2) }),
+           ...chain(-11, -5, 4.5, 2.6, 1.5, { type: () => 'conveyor', o: () => ({ belt: { x: -2.0, z: 0 } }) })] },
+  { name: 'Mountain Pass', sz: 'LONG', ds: 'climb to the icy summit, then drop to the arena', col: 0x7d8a6a, L: 38, pad: [5, 8], mid: [10, 10, 5],
+    half: [...chain(-35.5, -25, 3, 3, 1.6, { top: i => 1 + i }),
+           [-22, 0, 6, 6, 4],
+           ...chain(-19, -12, 2.6, 2.6, 1.6, { top: i => 5 + i }),
+           [-10, 0, 4, 4, 7, 'ice'],
+           ...chain(-8, -5, 2.4, 2.4, 1.6, { top: () => 6 })] },
+  { name: 'Titan Stairs', sz: 'LONG', ds: 'a giant staircase to an arena in the clouds', col: 0xa89cc8, L: 38, pad: [5, 8], mid: [10, 10, 8],
+    half: chain(-35.5, -5, 3, 4, 1.4, { top: i => i + 1, type: i => i % 5 === 4 ? 'sink' : 'normal' }) },
+  { name: 'Galaxy Run', sz: 'LONG', ds: 'glowing stars, ghost tiles and dodgy planets', col: 0x3a2a6a, glow: 0x1a0c40, L: 38, pad: [5, 8], mid: [10, 10, 1],
+    half: [...chain(-35.5, -29, 2.4, 2.4, 1.5),
+           ...chain(-29, -23, 2.4, 2.4, 1.5, { type: () => 'ghost', top: i => 0.3 * (i % 2) }),
+           ...chain(-23, -17, 2.4, 2.4, 1.6, { type: () => 'moving', o: MOV(2.0, 1.2) }),
+           ...chain(-17, -11, 2.6, 2.6, 1.5, { type: () => 'dodge' }),
+           ...chain(-11, -5, 3, 3, 1.5, { top: () => 1 })] },
+  // ---------- BIG arenas: wide in every direction ----------
+  { name: 'The Arena', sz: 'BIG', ds: 'a big round arena with a pit in the middle and square holes everywhere', col: 0x9aa7b8, L: 15.5, pad: [5, 7],
+    build: a => {
+      const route = arc(13, 180, 0, 10), sh = { c: 18, inner: 6 };
+      const pillars = [[6.5, 6.5], [-6.5, 6.5], [6.5, -6.5], [-6.5, -6.5]], crates = [[11, -3.5], [-11, 3.5], [3, 10.5], [-3, -10.5]], bounce = [[0, 16], [0, -16]];
+      a.floor(sh, 0, a.holes(sh, { size: 2.8, gap: 1.0, clear: 1.3, route, avoid: [...pillars.map(p => [...p, 0.8]), ...crates.map(p => [...p, 0.7]), ...bounce.map(p => [...p, 1])] }));
+      for (const [x, z] of pillars) a.box(x, z, 1.6, 1.6, 4, 'normal', { h: 4 });
+      for (const [x, z] of crates) a.box(x, z, 1.4, 1.4, 0.8, 'normal', { h: 0.8 });
+      for (const [x, z] of bounce) a.box(x, z, 2, 2, 0.3, 'bounce');
+      return route;
+    } },
+  { name: 'The Courtyard', sz: 'BIG', ds: 'a huge square garden full of square holes', col: 0xb9b1a0, L: 14.5, pad: [5, 7],
+    build: a => {
+      const route = line(-12, 12, 2), sh = { rect: [34, 34] };
+      const planters = [[7, 7], [-7, 7], [7, -7], [-7, -7]], towers = [[15, 15], [-15, 15], [15, -15], [-15, -15]], bounce = [[0, 13], [0, -13]];
+      a.floor(sh, 0, a.holes(sh, { size: 3.0, gap: 1.0, route, avoid: [...planters.map(p => [...p, 2]), ...towers.map(p => [...p, 1.5]), ...bounce.map(p => [...p, 1]), [0, 0, 3]] }));
+      for (const [x, z] of planters) a.box(x, z, 4, 4, 0.9, 'normal', { h: 0.9 }, new THREE.MeshStandardMaterial({ color: 0x6a8f4a, roughness: 0.9 }));
+      for (const [x, z] of towers) a.box(x, z, 3, 3, 5, 'normal', { h: 5 });
+      a.disc(0, 0, 3, 0.6, { col: 0x7fc6e8 });
+      for (const [x, z] of bounce) a.box(x, z, 2, 2, 0.3, 'bounce');
+      return route;
+    } },
+  { name: 'Ice Rink', sz: 'BIG', ds: 'a giant rectangle of slippery ice with square holes', col: 0xc8f3ff, L: 15.5, pad: [5, 7],
+    build: a => {
+      const route = line(-12, 12, 2), sh = { rect: [36, 22] };
+      const posts = []; for (let i = 0; i < 6; i++) { const t = (i + 0.5) * Math.PI / 3; posts.push([+(9 * Math.cos(t)).toFixed(2), +(6 * Math.sin(t)).toFixed(2)]); }
+      a.floor(sh, 0, a.holes(sh, { size: 3.0, gap: 1.0, route, avoid: [...posts.map(p => [...p, 0.7]), [0, 10.6, 0.4], [0, -10.6, 0.4]], ok: (x, z, q) => Math.abs(z) + q / 2 < 9.8 }), { type: 'ice' });
+      for (const [x, z] of posts) a.box(x, z, 1.4, 1.4, 1.2, 'normal', { h: 1.2 });
+      for (const z of [10.6, -10.6]) a.box(0, z, 36, 0.8, 0.6, 'normal', { h: 0.6 }, new THREE.MeshStandardMaterial({ color: 0xff5d73, roughness: 0.6 }));
+      return route;
+    } },
+  { name: 'Ring of Fire', sz: 'BIG', ds: 'a ring full of square holes around a lava pit. the bridge crumbles', col: 0x5a2a1a, glow: 0x3a0c00, L: 15.5, pad: [5, 6],
+    build: a => {
+      const route = arc(13.5, 180, 0, 12), sh = { c: 18, inner: 9 };
+      a.floor(sh, 0, a.holes(sh, { size: 2.6, gap: 0.9, route, clear: 1.25, ok: (x, z, q) => Math.abs(z) - q / 2 > 0.8 }));
+      a.box(0, 0, 18.4, 1.2, 0, 'fake');
+      const lava = new THREE.Mesh(new THREE.CircleGeometry(9, 48), new THREE.MeshBasicMaterial({ color: 0xff5a1a, transparent: true, opacity: 0.75 }));
+      lava.rotation.x = -Math.PI / 2; lava.position.set(a.C.x, a.C.y - 12, a.C.z); a.deco(lava);
+      return route;
+    } },
+  { name: 'Hex Islands', sz: 'BIG', ds: 'hexagon islands with square holes, around a big holey one', col: 0x5fb36a, L: 19.5, pad: [5, 7],
+    build: a => {
+      const route = [[-16, 0], [-13.5, 0], [-10.5, 0], ...line(-7, 7, 2), [10.5, 0], [13.5, 0], [16, 0]], sh = { poly: 9, sides: 6 };
+      a.floor(sh, 0.5, a.holes(sh, { size: 2.4, gap: 0.9, route, clear: 1.2 }), { col: 0x7ccf6e });
+      for (let i = 0; i < 6; i++) {
+        const t = i * Math.PI / 3, x = +(13 * Math.cos(t)).toFixed(2), z = +(13 * Math.sin(t)).toFixed(2);
+        a.floor({ poly: 4.2, sides: 6, x, z }, i % 2 ? 0.4 : 0, i % 3 ? [[0, 0, 2.6]] : []);
+      }
+      return route;
+    } },
+  { name: 'The Pyramid', sz: 'BIG', ds: 'a square step pyramid riddled with square holes', col: 0xd9b870, L: 14.5, pad: [5, 7], titleY: 11,
+    build: a => {
+      const route = line(-12, 12, 2), edges = [17, 12.5, 8.5, 4.5];
+      const inTier = (x, z, q, t) => Math.max(Math.abs(x), Math.abs(z)) + q / 2 < t, outTier = (x, z, q, t) => Math.max(Math.abs(x), Math.abs(z)) - q / 2 > t;
+      const holes = a.holes({ rect: [34, 34] }, { size: 2.6, gap: 1.0, route, avoid: [[15, 15, 1], [-15, 15, 1], [15, -15, 1], [-15, -15, 1], [0, 15, 1], [0, -15, 1]],
+        ok: (x, z, q) => edges.slice(1).every(t => inTier(x, z, q, t) || outTier(x, z, q, t)) && !inTier(x, z, q, 4.5) });
+      const tier = (n, top, col) => a.floor({ rect: [n, n] }, top, holes.filter(([x, z, q]) => inTier(x, z, q, n / 2)), { col });
+      tier(34, 0, 0xd9b870); tier(25, 1, 0xcfa95f); tier(17, 2, 0xc49a52); tier(9, 3, 0xb88b45); a.box(0, 0, 4, 4, 4, 'normal', {}, new THREE.MeshStandardMaterial({ color: 0xffd23f, roughness: 0.6 }));
+      for (const [x, z] of [[15, 15], [-15, 15], [15, -15], [-15, -15]]) a.box(x, z, 2, 2, 5, 'normal', { h: 5 });
+      a.box(0, 15, 2, 2, 0.3, 'bounce'); a.box(0, -15, 2, 2, 0.3, 'bounce');
+      return route;
+    } },
+  { name: 'Crossroads', sz: 'BIG', ds: 'a plus sign full of square holes, with a fort in the middle', col: 0x8a8f9a, L: 15.5, pad: [5, 7], titleY: 10,
+    build: a => {
+      const route = line(-13, 13, 2), sh = { plus: [36, 13] };
+      const crates = [[2.8, 10], [-2.8, -10], [10, 3], [-10, 3]], posts = [[10, -3], [-10, -3]];
+      a.floor(sh, 0, a.holes(sh, { size: 2.3, gap: 0.9, route, avoid: [[0, 0, 3.5], ...crates.map(p => [...p, 1]), ...posts.map(p => [...p, 0.6]), [0, 16, 1], [0, -16, 1]] }));
+      a.box(0, 0, 6, 6, 1.2, 'normal', { h: 1.2 }, new THREE.MeshStandardMaterial({ color: 0x9a7a5a, roughness: 0.85 }));
+      for (const [x, z] of [[2.5, 2.5], [-2.5, 2.5], [2.5, -2.5], [-2.5, -2.5]]) a.box(x, z, 1.2, 1.2, 4, 'normal', { h: 2.8 });
+      for (const [x, z] of crates) a.box(x, z, 2, 2, 1, 'normal', { h: 1 });
+      for (const [x, z] of posts) a.box(x, z, 1.2, 1.2, 3, 'normal', { h: 3 });
+      a.box(0, 16, 2, 2, 0.3, 'bounce'); a.box(0, -16, 2, 2, 0.3, 'bounce');
+      return route;
+    } },
+  { name: 'Hex Stadium', sz: 'BIG', ds: 'a hexagon full of square holes, with a raised centre', col: 0x7a6aa8, L: 14.5, pad: [5, 8], titleY: 10,
+    build: a => {
+      const route = line(-12, 12, 2), sh = { poly: 20, sides: 6 };
+      const pillars = [], bounce = [];
+      for (let i = 0; i < 6; i++) { const t = (i + 0.5) * Math.PI / 3; pillars.push([+(9.5 * Math.cos(t)).toFixed(2), +(9.5 * Math.sin(t)).toFixed(2)]); }
+      for (let i = 0; i < 6; i++) { const t = i * Math.PI / 3 + Math.PI / 6; bounce.push([+(13.5 * Math.cos(t)).toFixed(2), +(13.5 * Math.sin(t)).toFixed(2)]); }
+      a.floor(sh, 0, a.holes(sh, { size: 2.3, gap: 0.9, route, avoid: [[0, 0, 5.5], ...pillars.map(p => [...p, 0.9]), ...bounce.map(p => [...p, 1])] }));
+      a.disc(0, 0, 5, 1, { sides: 6, col: 0xffd23f });
+      for (const [x, z] of pillars) a.box(x, z, 1.6, 1.6, 3.5, 'normal', { h: 3.5 });
+      for (const [x, z] of bounce) a.box(x, z, 2, 2, 0.3, 'bounce');
+      return route;
+    } },
+  { name: 'Colosseum', sz: 'BIG', ds: 'a round arena with stone stands, a pit in the middle and square holes', col: 0xd9c08a, L: 16.5, pad: [4, 7], padTop: 1, titleY: 10,
+    build: a => {
+      const route = [[-14, 0], [-12, 0], ...arc(9.75, 180, 0, 12), [12, 0], [14, 0]], sh = { c: 15, inner: 4.5 };
+      const blocks = [[6, 3.5], [-6, 3.5], [6, -3.5], [-6, -3.5]], bounce = [[12, 4.5], [-12, -4.5]];
+      a.floor(sh, 0, a.holes(sh, { size: 2.4, gap: 1.0, route, avoid: [...blocks.map(p => [...p, 1]), ...bounce.map(p => [...p, 1])] }), { col: 0xd9c08a });
+      a.disc(0, 0, 18.5, 1, { inner: 15, col: 0x9a8f80 });
+      for (let i = 0; i < 12; i++) { if (i === 0 || i === 6) continue; const t = i * Math.PI / 6; a.box(+(17.5 * Math.cos(t)).toFixed(2), +(17.5 * Math.sin(t)).toFixed(2), 1.2, 1.2, 5.5, 'normal', { h: 4.5 }); }
+      for (const [x, z] of blocks) a.box(x, z, 2, 2, 2, 'normal', { h: 2 });
+      for (const [x, z] of bounce) a.box(x, z, 2, 2, 0.3, 'bounce');
+      return route;
+    } },
+  { name: 'Slap Island', sz: 'BIG', ds: 'a diamond-shaped island with hills, trees and square holes', col: 0x6cc070, L: 17, pad: [4, 4], titleY: 10,
+    build: a => {
+      const route = line(-15, 15, 2), sh = { poly: 19, sides: 4 };
+      const hills = [[6.5, 6.5], [-6.5, 6.5], [6.5, -6.5], [-6.5, -6.5]];
+      const trees = [[3.5, 10.5, 1], [-3.5, 11, 0.9], [8.5, 3, 0.9], [-8.5, -3, 1], [3, -11.5, 0.9], [-3.5, -10.5, 1], [0, 15, 0.8], [0, -15, 0.8]];
+      const holes = a.holes(sh, { size: 2.3, gap: 0.9, route, avoid: [[0, 0, 5.4], ...hills.map(p => [...p, 2.2])] });
+      a.floor(sh, 0, holes, { col: 0x6cc070 });
+      a.disc(0, 0, 5, 1, { col: 0x5fb060, noRim: true });
+      a.disc(0, 0, 2.5, 2, { col: 0x52a055, noRim: true });
+      for (const [x, z] of hills) a.disc(x, z, 2, 1, { col: 0x5fb060, noRim: true });
+      for (const [x, z, sc] of trees) if (!holes.some(([hx, hz, hq]) => Math.abs(hx - x) < hq / 2 + 1 && Math.abs(hz - z) < hq / 2 + 1)) tree(a, x, z, 0, sc);
+      const sea = new THREE.Mesh(new THREE.CircleGeometry(40, 48), new THREE.MeshBasicMaterial({ color: 0x3d8fd6, transparent: true, opacity: 0.6 }));
+      sea.rotation.x = -Math.PI / 2; sea.position.set(a.C.x, a.C.y - 14, a.C.z); a.deco(sea);
+      return route;
+    } },
 ];
 
 let slapTotal = parseInt(store.get('jgu-slaps'), 10) || 0;          // slaps you can spend on gloves
@@ -2484,7 +2659,10 @@ let gloveOwned;
 try { gloveOwned = new Set(JSON.parse(store.get('jgu-gloves-owned') || 'null') || []); } catch (e) { gloveOwned = new Set(); }
 if (!store.get('jgu-gloves-owned') && myGlove !== 'default') gloveOwned.add(myGlove);   // keep the glove you already had on
 gloveOwned.add('default');
-if (!gloveOwned.has(myGlove)) myGlove = 'default';
+for (const [k, price] of [['diamond', 30], ['swapper', 400]]) {      // these gloves were removed: give the slaps back
+  if (gloveOwned.has(k)) { gloveOwned.delete(k); slapTotal += price; store.set('jgu-slaps', String(slapTotal)); }
+}
+if (!gloveOwned.has(myGlove) || !GLOVES[myGlove]) myGlove = 'default';
 const saveGloves = () => store.set('jgu-gloves-owned', JSON.stringify([...gloveOwned]));
 saveGloves();
 let slapMapSel = -1;                                                   // -1 = random
@@ -2514,21 +2692,21 @@ function buildSlapMap(idx) {
     if (type === 'fake') mat = new THREE.MeshStandardMaterial({ color: 0xb07a5a, roughness: 0.9 });
     if (type === 'ghost') mat = new THREE.MeshStandardMaterial({ color: 0xe8e8ff, roughness: 0.3, transparent: true, opacity: 0.06, depthWrite: false });
     if (type === 'sink' || type === 'dodge') mat = mat.clone();
-    const p = addPlat({ x: C.x + x, y: C.y + top - 1, z: C.z + z, w, h: 2, d, type, mat });
+    const hh = o.h || 2, p = addPlat({ x: C.x + x, y: C.y + top - hh / 2, z: C.z + z, w, h: hh, d, type, mat });
     if (type === 'ghost') p.mesh.castShadow = false;
     if (type === 'dodge') p.axis = o.axis || { x: 0, z: 1 };
     if (type === 'moving') Object.assign(p, { axis: o.axis, amp: o.amp, speed: o.speed, phase: o.phase });
     if (o.belt) p.belt = o.belt;
     fixColors(p.mesh); SL.plats.push(p); return p;
   };
-  const padW = (M.pad || [4, 4])[0], padD = (M.pad || [4, 4])[1];
+  const padW = (M.pad || [4, 4])[0], padD = (M.pad || [4, 4])[1], L = M.L || DUEL_L;
   const sideCol = [0x3dd6ff, 0xff5d73];          // you = blue side (left), bot = red side (right)
   const left = [], right = [];
   for (const side of [-1, 1]) {                   // -1 = your side, +1 = the bot's side (mirror)
-    const st = box(side * DUEL_L, 0, padW, padD, 0, 'normal', {}, new THREE.MeshStandardMaterial({ color: sideCol[side < 0 ? 0 : 1], roughness: 0.7 }));
+    const st = box(side * L, 0, padW, padD, M.padTop || 0, 'normal', {}, new THREE.MeshStandardMaterial({ color: sideCol[side < 0 ? 0 : 1], roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
     SL.starts[side < 0 ? 0 : 1] = st;
     // the goal hole just behind each start pad: a frame with a hole in the middle
-    const hx = side * (DUEL_L + 4.5), fm = new THREE.MeshStandardMaterial({ color: 0xffd23f, roughness: 0.5 });
+    const hx = side * (L + 4.5), fm = new THREE.MeshStandardMaterial({ color: 0xffd23f, roughness: 0.5 });
     box(hx, 2.1, 5, 0.8, 0, 'normal', {}, fm); box(hx, -2.1, 5, 0.8, 0, 'normal', {}, fm);
     box(hx + 2.1 * side, 0, 0.8, 3.4, 0, 'normal', {}, fm); box(hx - 2.1 * side, 0, 0.8, 3.4, 0, 'normal', {}, fm);
     SL.holes[side < 0 ? 0 : 1] = { x: C.x + hx, z: C.z, top: C.y };
@@ -2536,6 +2714,7 @@ function buildSlapMap(idx) {
     glow.rotation.x = -Math.PI / 2; glow.position.set(C.x + hx, C.y - 1.5, C.z); scene.add(glow); SL.objs.push(glow);
     const lbl = makeSign(side < 0 ? 'RED\'S GOAL ↓' : 'BLUE\'S GOAL ↓', side < 0 ? '#ff5d73' : '#3dd6ff', 0.75);
     lbl.position.set(C.x + hx, C.y + 2.4, C.z); scene.add(lbl); SL.objs.push(lbl);
+    if (!M.half) continue;
     const steps = [];
     for (const h of M.half) {
       const [x, z, w, d, top, type, o] = h;
@@ -2546,6 +2725,16 @@ function buildSlapMap(idx) {
     }
     (side < 0 ? left : right).push(...steps);
   }
+  if (M.build) {                                 // round arenas: drawn as real circles, walked on as thin strips
+    const deco = o => { scene.add(o); SL.objs.push(o); return o; };
+    const pts = M.build({ box, deco, disc: (cx, cz, R, top, o = {}) => discPlat(box, deco, M, cx, cz, R, top, o), floor: (sh, top, holes = [], o = {}) => floorPlat(box, deco, M, sh, top, holes, o), holes: (sh, o) => autoHoles(M, sh, o), C });
+    for (const p of SL.plats) p.home = { x: p.x, y: p.y, z: p.z };
+    const rt = [];
+    for (const [x, z] of pts) { const p = topPlatAt(C.x + x, C.z + z); if (p) rt.push({ plat: p, wx: C.x + x, wz: C.z + z }); }
+    SL.route = [SL.starts[0], ...rt, SL.starts[1]];
+    const title = makeSign(M.name.toUpperCase(), '#ffd23f', 1.6); title.position.set(C.x, C.y + (M.titleY || 9), C.z); scene.add(title); SL.objs.push(title);
+    return;
+  }
   const mid = box(0, 0, M.mid[0], M.mid[1], M.mid[2], 'normal', {}, new THREE.MeshStandardMaterial({ color: 0xffd23f, roughness: 0.7 }));
   const fz = makeSign('FIGHT ZONE', '#ffd23f', 0.9); fz.position.set(0, 1.6, 0); mid.mesh.add(fz);
   // your route: your start → left half → middle → right half (backwards) → their start → their hole
@@ -2553,6 +2742,160 @@ function buildSlapMap(idx) {
   const title = makeSign(M.name.toUpperCase(), '#ffd23f', 1.4); title.position.set(C.x, C.y + 8 + M.mid[2], C.z); scene.add(title); SL.objs.push(title);
   for (const p of SL.plats) p.home = { x: p.x, y: p.y, z: p.z };
 }
+// a round platform (or a ring, with o.inner): one real cylinder you see, plus thin invisible strips you stand on
+function discPlat(box, deco, M, cx, cz, R, top, o) {
+  const C = SLAP_C, sw = o.sw || (R > 20 ? 1.6 : 1.2), n = Math.ceil(2 * R / sw), w = 2 * R / n, out = [];
+  for (let i = 0; i < n; i++) {
+    const x0 = -R + i * w, x1 = x0 + w, xm = (x0 + x1) / 2;
+    const xn = x0 <= 0 && x1 >= 0 ? 0 : Math.min(Math.abs(x0), Math.abs(x1)), xf = Math.max(Math.abs(x0), Math.abs(x1));
+    const zo = halfZ(R, o, xn); if (zo < 0.25) continue;
+    const strip = (z, d) => { const p = box(cx + xm, cz + z, w + 0.02, d, top, o.type || 'normal', { h: o.h }); p.mesh.visible = false; p.strip = true; out.push(p); };
+    if (o.inner && xf < o.inner) { const zi = Math.sqrt(o.inner * o.inner - xf * xf); strip((zi + zo) / 2, zo - zi); strip(-(zi + zo) / 2, zo - zi); }
+    else strip(0, 2 * zo);
+  }
+  const hh = o.h || 2, ice = o.type === 'ice';
+  const mat = new THREE.MeshStandardMaterial({ color: o.col != null ? o.col : ice ? 0xc8f3ff : M.col, roughness: ice ? 0.05 : 0.85, metalness: ice ? 0.2 : 0, emissive: o.glow != null ? o.glow : (M.glow || 0) });
+  let geo;
+  if (o.inner) {
+    const sh = new THREE.Shape(); sh.absarc(0, 0, R, 0, Math.PI * 2, false);
+    const hole = new THREE.Path(); hole.absarc(0, 0, o.inner, 0, Math.PI * 2, true); sh.holes.push(hole);
+    geo = new THREE.ExtrudeGeometry(sh, { depth: hh, bevelEnabled: false, curveSegments: 56 }); geo.rotateX(-Math.PI / 2);
+  } else { geo = new THREE.CylinderGeometry(R, R, hh, o.sides || 64); geo.translate(0, hh / 2, 0); if (o.zs) geo.scale(1, 1, o.zs); }
+  const m = new THREE.Mesh(geo, mat); m.position.set(C.x + cx, C.y + top - hh, C.z + cz); m.castShadow = m.receiveShadow = true; fixColors(m); deco(m);
+  if (!o.noRim) {   // a pale rim so you can see the edge
+    const n2 = o.sides || 64, pts = [];
+    for (let k = 0; k <= n2; k++) { const t = k / n2 * Math.PI * 2; pts.push(new THREE.Vector3(R * Math.sin(t), 0, R * Math.cos(t) * (o.zs || 1))); }
+    const rim = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6 }));
+    rim.position.set(C.x + cx, C.y + top + 0.02, C.z + cz); deco(rim);
+  }
+  return out;
+}
+// how far a shape reaches in z at distance x from its centre: circle, oval (zs) or regular polygon (sides, corners on the z axis like three.js cylinders)
+// a floor of any shape with round holes punched through it.
+// shape: { c: R } circle · { c: R, inner } ring · { poly: R, sides } polygon · { rect: [w, d] } · { plus: [len, width] }
+// (optionally x, z to move it). holes: [[x, z, r], …] relative to the shape's centre.
+function zSpans(sh, x0, x1) {                    // where the shape covers this strip (x relative to the centre)
+  const xn = x0 <= 0 && x1 >= 0 ? 0 : Math.min(Math.abs(x0), Math.abs(x1)), xf = Math.max(Math.abs(x0), Math.abs(x1));
+  if (sh.rect) return xn < sh.rect[0] / 2 ? [[-sh.rect[1] / 2, sh.rect[1] / 2]] : [];
+  if (sh.plus) { const [L, W] = sh.plus; if (xn < W / 2) return [[-L / 2, L / 2]]; return xn < L / 2 ? [[-W / 2, W / 2]] : []; }
+  const zo = sh.poly ? halfZ(sh.poly, { sides: sh.sides }, xn) : Math.sqrt(Math.max(0, sh.c * sh.c - xn * xn));
+  if (zo < 0.25) return [];
+  if (sh.inner && xf < sh.inner) { const zi = Math.sqrt(sh.inner * sh.inner - xf * xf); return [[-zo, -zi], [zi, zo]]; }
+  return [[-zo, zo]];
+}
+function floorPlat(box, deco, M, sh, top, holes, o) {
+  const C = SLAP_C, ox = sh.x || 0, oz = sh.z || 0;
+  const R = sh.rect ? sh.rect[0] / 2 : sh.plus ? sh.plus[0] / 2 : sh.poly || sh.c;
+  // strips: an even grid, also cut exactly at every square hole's left and right edge
+  const sw = o.sw || 1.2, n = Math.ceil(2 * R / sw), xs = [], out = [];
+  for (let i = 0; i <= n; i++) xs.push(-R + i * 2 * R / n);
+  for (const [hx, , hs] of holes) xs.push(hx - hs / 2, hx + hs / 2);
+  xs.sort((a, b) => a - b);
+  const cutsX = xs.filter((x, i) => x >= -R - 1e-6 && x <= R + 1e-6 && (i === 0 || x - xs[i - 1] > 0.05));
+  for (let i = 0; i + 1 < cutsX.length; i++) {
+    const x0 = cutsX[i], x1 = cutsX[i + 1], xm = (x0 + x1) / 2, w = x1 - x0;
+    let spans = zSpans(sh, x0, x1);
+    for (const [hx, hz, hs] of holes) {           // cut each square hole out of this strip
+      if (Math.abs(xm - hx) >= hs / 2) continue;
+      const a = hz - hs / 2, b = hz + hs / 2, next = [];
+      for (const [z0, z1] of spans) { if (b <= z0 || a >= z1) next.push([z0, z1]); else { if (a > z0) next.push([z0, a]); if (b < z1) next.push([b, z1]); } }
+      spans = next;
+    }
+    for (const [z0, z1] of spans) if (z1 - z0 > 0.15) {
+      const p = box(ox + xm, oz + (z0 + z1) / 2, w + 0.02, z1 - z0, top, o.type || 'normal'); p.mesh.visible = false; p.strip = true; out.push(p);
+    }
+  }
+  // what you see: one extruded shape with the holes cut out (shape y = -world z)
+  const shape = new THREE.Shape();
+  if (sh.rect) { const [W2, D2] = [sh.rect[0] / 2, sh.rect[1] / 2]; shape.moveTo(-W2, -D2); shape.lineTo(W2, -D2); shape.lineTo(W2, D2); shape.lineTo(-W2, D2); shape.closePath(); }
+  else if (sh.plus) { const a = sh.plus[0] / 2, b = sh.plus[1] / 2; [[-b, -a], [b, -a], [b, -b], [a, -b], [a, b], [b, b], [b, a], [-b, a], [-b, b], [-a, b], [-a, -b], [-b, -b]].forEach(([x, y], k) => k ? shape.lineTo(x, y) : shape.moveTo(x, y)); shape.closePath(); }
+  else if (sh.poly) { for (let k = 0; k < sh.sides; k++) { const t = k / sh.sides * Math.PI * 2, x = sh.poly * Math.sin(t), y = -sh.poly * Math.cos(t); k ? shape.lineTo(x, y) : shape.moveTo(x, y); } shape.closePath(); }
+  else shape.absarc(0, 0, sh.c, 0, Math.PI * 2, false);
+  const cut = (x, z, rr) => { const h = new THREE.Path(); h.absarc(x, -z, rr, 0, Math.PI * 2, true); shape.holes.push(h); };
+  const cutSq = (x, z, q) => { const h = new THREE.Path(), a = q / 2, y = -z; h.moveTo(x - a, y - a); h.lineTo(x - a, y + a); h.lineTo(x + a, y + a); h.lineTo(x + a, y - a); h.closePath(); shape.holes.push(h); };
+  if (sh.inner) cut(0, 0, sh.inner);
+  for (const [hx, hz, hs] of holes) cutSq(hx, hz, hs);
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: 2, bevelEnabled: false, curveSegments: 40 }); geo.rotateX(-Math.PI / 2);
+  const ice = o.type === 'ice';
+  const mat = new THREE.MeshStandardMaterial({ color: o.col != null ? o.col : ice ? 0xc8f3ff : M.col, roughness: ice ? 0.05 : 0.85, metalness: ice ? 0.2 : 0, emissive: o.glow != null ? o.glow : (M.glow || 0) });
+  const m = new THREE.Mesh(geo, mat); m.position.set(C.x + ox, C.y + top - 2, C.z + oz); m.castShadow = m.receiveShadow = true; fixColors(m); deco(m);
+  const loop = (x, z, rr, col, op) => {   // a rim line round each hole so you see it coming
+    const pts = []; for (let k = 0; k <= 40; k++) { const t = k / 40 * Math.PI * 2; pts.push(new THREE.Vector3(x + rr * Math.cos(t), 0, z + rr * Math.sin(t))); }
+    const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: op }));
+    l.position.set(C.x + ox, C.y + top + 0.02, C.z + oz); deco(l);
+  };
+  const sqLoop = (x, z, q, op) => {
+    const a = q / 2, pts = [[-a, -a], [a, -a], [a, a], [-a, a], [-a, -a]].map(([u, v]) => new THREE.Vector3(x + u, 0, z + v));
+    const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xff5d73, transparent: true, opacity: op }));
+    l.position.set(C.x + ox, C.y + top + 0.02, C.z + oz); deco(l);
+  };
+  // a solid red border round every hole, so you can see them from far away
+  const frameMat = new THREE.MeshBasicMaterial({ color: 0xff3d5a, side: THREE.DoubleSide });
+  for (const [hx, hz, hs] of holes) {
+    const a = hs / 2, b = a + 0.32, fr = new THREE.Shape();
+    fr.moveTo(-b, -b); fr.lineTo(b, -b); fr.lineTo(b, b); fr.lineTo(-b, b); fr.closePath();
+    const inn = new THREE.Path(); inn.moveTo(-a, -a); inn.lineTo(-a, a); inn.lineTo(a, a); inn.lineTo(a, -a); inn.closePath(); fr.holes.push(inn);
+    const g = new THREE.ShapeGeometry(fr); g.rotateX(-Math.PI / 2);
+    const fm = new THREE.Mesh(g, frameMat); fm.position.set(C.x + ox + hx, C.y + top + 0.015, C.z + oz + hz); deco(fm);
+  }
+  if (sh.inner) loop(0, 0, sh.inner, 0xffffff, 0.6);
+  if (sh.c) loop(0, 0, sh.c, 0xffffff, 0.5);
+  return out;
+}
+// lots of square holes, placed on a jittered grid (same for every player), kept off the path, pads and obstacles
+function insideShape(sh, x, z, m) {              // is the point inside the floor shape, at least m from its edges?
+  if (sh.rect) return Math.abs(x) <= sh.rect[0] / 2 - m && Math.abs(z) <= sh.rect[1] / 2 - m;
+  if (sh.plus) { const [L, W] = sh.plus; return (Math.abs(x) <= W / 2 - m && Math.abs(z) <= L / 2 - m) || (Math.abs(z) <= W / 2 - m && Math.abs(x) <= L / 2 - m); }
+  const rr = Math.hypot(x, z);
+  if (sh.inner && rr < sh.inner + m) return false;
+  if (sh.poly) return Math.abs(z) <= halfZ(sh.poly, { sides: sh.sides }, Math.abs(x)) - m * 1.2;
+  return rr <= sh.c - m;
+}
+function autoHoles(M, sh, o) {
+  let seed = 0; for (const ch of M.name) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+  const rnd = () => { seed = (seed + 0x6D2B79F5) >>> 0; let t = seed; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const R = sh.rect ? Math.max(...sh.rect) / 2 : sh.plus ? sh.plus[0] / 2 : sh.poly || sh.c, L = M.L, out = [];
+  const clear = Math.min(o.clear != null ? o.clear : 1.5, 1.1), gap = o.gap;
+  // try spots on a fine grid in a fixed shuffled order; keep each hole that fits with a walkable gap to the others
+  const cand = [];
+  for (let z = -R; z <= R; z += 0.6) for (let x = -R; x <= R; x += 0.6) cand.push([x, z]);
+  for (let i = cand.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [cand[i], cand[j]] = [cand[j], cand[i]]; }
+  for (const [cx, cz] of cand) {
+    const q = +(o.size * (1 + 0.35 * rnd())).toFixed(2), a = q / 2, x = +cx.toFixed(2), z = +cz.toFixed(2);
+    if (![[x - a, z - a], [x + a, z - a], [x + a, z + a], [x - a, z + a], [x, z]].every(([u, v]) => insideShape(sh, u, v, 0.6))) continue;
+    if (o.route.some(([px, pz]) => Math.abs(px - x) < a + clear && Math.abs(pz - z) < a + clear)) continue;      // keep the path clear
+    if (Math.abs(x) > L - 4 - a && Math.abs(z) < 4.2 + a) continue;                                                  // and the start pads
+    if ((o.avoid || []).some(([ax, az, ah]) => Math.abs(ax - x) < a + ah + 0.6 && Math.abs(az - z) < a + ah + 0.6)) continue;
+    if (o.ok && !o.ok(x, z, q)) continue;
+    if (out.some(([hx, hz, hq]) => Math.abs(hx - x) < (hq + q) / 2 + gap && Math.abs(hz - z) < (hq + q) / 2 + gap)) continue;
+    out.push([x, z, q]);
+  }
+  return out;
+}
+function halfZ(R, o, x) {
+  if (!o.sides) return Math.sqrt(Math.max(0, R * R - x * x)) * (o.zs || 1);
+  let best = 0; const N = o.sides;
+  for (let k = 0; k < N; k++) {
+    const t0 = k / N * Math.PI * 2, t1 = (k + 1) / N * Math.PI * 2;
+    const ax = R * Math.sin(t0), az = R * Math.cos(t0), bx = R * Math.sin(t1), bz = R * Math.cos(t1);
+    if ((x - ax) * (x - bx) <= 0 && Math.abs(bx - ax) > 1e-6) best = Math.max(best, az + (bz - az) * (x - ax) / (bx - ax));
+  }
+  return best;
+}
+function topPlatAt(x, z) {
+  let best = null;
+  for (const p of SL.plats) if (p.active && Math.abs(x - p.x) <= p.w / 2 && Math.abs(z - p.z) <= p.d / 2 && (!best || p.y + p.h / 2 > best.y + best.h / 2)) best = p;
+  return best;
+}
+const arc = (r, a0, a1, step) => { const out = []; const n = Math.max(1, Math.round(Math.abs(a1 - a0) / step)); for (let i = 0; i <= n; i++) { const a = (a0 + (a1 - a0) * i / n) * Math.PI / 180; out.push([+(r * Math.cos(a)).toFixed(2), +(r * Math.sin(a)).toFixed(2)]); } return out; };
+const line = (x0, x1, step, z = 0) => { const out = []; for (let x = x0; x <= x1 + 1e-6; x += step) out.push([+x.toFixed(2), z]); return out; };
+const tree = (api, x, z, top, sc = 1) => {
+  const g = new THREE.Group();
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.25 * sc, 0.35 * sc, 1.6 * sc, 8), new THREE.MeshStandardMaterial({ color: 0x7a5230, roughness: 0.9 })); trunk.position.y = 0.8 * sc;
+  const leaf = new THREE.Mesh(new THREE.ConeGeometry(1.3 * sc, 2.6 * sc, 9), new THREE.MeshStandardMaterial({ color: 0x2f8f46, roughness: 0.8 })); leaf.position.y = 2.6 * sc;
+  g.add(trunk, leaf); g.traverse(o => { if (o.isMesh) o.castShadow = true; }); fixColors(g);
+  g.position.set(api.C.x + x, api.C.y + top, api.C.z + z); api.deco(g);
+};
 const onPad = () => false;                                            // no safe zones in a duel
 const faceCentre = (x, z) => Math.atan2(-(SLAP_C.x - x), -(SLAP_C.z - z));
 function platAt(x, z, top) {
@@ -2600,19 +2943,23 @@ const attackerName = a => a.me ? myNick() : a.bot ? a.bot.name : a.name || '?';
 function slapHit(attacker, target, power, dir, opts = {}) {
   const d = dir.clone(); d.y = 0; if (d.lengthSq() < 1e-4) d.set(Math.random() - 0.5, 0, Math.random() - 0.5); d.normalize();
   const by = attacker.me ? 'me' : attacker.bot ? attacker.bot : { name: attackerName(attacker) };
+  // people's slaps send you skidding low along the floor (so you slide into holes instead of flying over them);
+  // a bot's slap on a person is 20% softer, so bots don't bully players into the holes
+  if (attacker.bot && !target.bot) power *= 0.8;
+  const lo = !!attacker.me, vy = lo ? 2.5 + 1.2 * power : 5 + 2.5 * power;
   powAt(target.pos, opts.text || 'SLAP!', opts.col || '#ffd23f');
   noise(0.09, 2400, 0.28, 'bandpass'); sfx(520, 180, 0.07, 'square', 0.05);
   if (target.remote) {        // their game applies it (or the host's game, for a bot it runs)
-    sendAtk(target.remote, opts.text === 'BOOM!' ? 'boom' : 'hit', power, d, opts.sleep ? { s: 1 } : {}, attackerName(attacker));
+    sendAtk(target.remote, opts.text === 'BOOM!' ? 'boom' : 'hit', power, d, Object.assign(opts.sleep ? { s: 1 } : {}, lo ? { lo: 1 } : {}), attackerName(attacker));
   } else if (target.me) {
     if (T < SL.diamondUntil) { sfx(1800, 1700, 0.15, 'triangle', 0.05); return; }
-    P.vel.set(d.x * KNOCK * power, 5 + 2.5 * power, d.z * KNOCK * power); P.grounded = false; P.ground = null;
+    P.vel.set(d.x * KNOCK * power, vy, d.z * KNOCK * power); P.grounded = false; P.ground = null;
     SL.knockUntil = T + 0.55; SL.lastHitBy = by; SL.lastHitT = T;
     if (opts.sleep) { SL.sleepUntil = T + 3; taunt('💤 SNOOZED', '#b9a0ff', '3 seconds', 900); }
   } else {
     const b = target.bot;
     if (T < b.diamondUntil) { sfx(1800, 1700, 0.15, 'triangle', 0.05); return; }
-    b.vel.set(d.x * KNOCK * power, 5 + 2.5 * power, d.z * KNOCK * power); b.onGround = false; b.groundP = null;
+    b.vel.set(d.x * KNOCK * power, vy, d.z * KNOCK * power); b.onGround = false; b.groundP = null;
     b.knockUntil = T + 0.55; b.lastHitBy = by; b.lastHitT = T;
     if (opts.sleep) b.sleepUntil = T + 3;
   }
@@ -2633,10 +2980,10 @@ function doSlap() {
   const G = GLOVES[myGlove];
   SL.slapReady = T + G.cd; SL.slapAnim = 0.2; SM.slapN++;
   const fwd = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
-  let best = null, bd = G.reach + 0.2;
+  let best = null, bd = G.reach + 0.5;                // a little extra reach, and a wide swing, so you don't need perfect aim
   for (const e of foesOf(SL.mySide)) {                 // no friendly fire
     const dx = e.pos.x - P.pos.x, dz = e.pos.z - P.pos.z, dist = Math.hypot(dx, dz);
-    if (dist < bd && Math.abs(e.pos.y - P.pos.y) < 1.5 && (dx * fwd.x + dz * fwd.z) / Math.max(dist, 0.01) > 0.2) { bd = dist; best = e; }
+    if (dist < bd && Math.abs(e.pos.y - P.pos.y) < 1.5 && (dx * fwd.x + dz * fwd.z) / Math.max(dist, 0.01) > -0.15) { bd = dist; best = e; }
   }
   if (!best) { noise(0.12, 900, 0.05, 'bandpass'); return; }
   const sleep = T < SL.snoozeArmed; if (sleep) SL.snoozeArmed = 0;
@@ -2718,7 +3065,7 @@ function spawnPoint() { return padSpot(SL.mySide, SL.mySlot, SL.teamSize); }
 function routeFor(side) { return side === 0 ? SL.route : SL.route.slice().reverse(); }
 function nearestWp(pos, minIdx = 0, side = 1) {
   const r = routeFor(side); let bi = minIdx, bd = 1e9;
-  for (let i = minIdx; i < r.length; i++) { const d = Math.hypot(r[i].x - pos.x, r[i].z - pos.z); if (d < bd) { bd = d; bi = i; } }
+  for (let i = minIdx; i < r.length; i++) { const d = Math.hypot((r[i].wx != null ? r[i].wx : r[i].x) - pos.x, (r[i].wz != null ? r[i].wz : r[i].z) - pos.z); if (d < bd) { bd = d; bi = i; } }
   return bi;
 }
 let botSeq = 0;
@@ -2757,7 +3104,7 @@ function stepBody(b, dt, wish, speed = 4.6) {
   const hi = surfaceTop(b.pos.x, b.pos.z, feet + 1.7);
   if (hi > feet + 0.55 && hi < feet + 1.7) { b.pos.x = ox; b.pos.z = oz; if (b.onGround && !stuck) b.vel.y = 10.5; }
   const top = surfaceTop(b.pos.x, b.pos.z, Math.max(prevFeet, feet) + 0.25);
-  if (top > -Infinity && b.vel.y <= 0 && feet <= top + 0.02 && prevFeet >= top - 0.05) {
+  if (top > -Infinity && b.vel.y <= 0 && feet <= top + 0.02 && (prevFeet >= top - 0.05 || (b.onGround && top - prevFeet < 0.56))) {
     b.pos.y = top + HY; b.vel.y = 0; b.onGround = true; b.groundP = platAt(b.pos.x, b.pos.z, top);
     if (b.groundP && b.groundP.type === 'bounce') { b.vel.y = 17.5; b.onGround = false; sfx(200, 950, 0.25, 'sine', 0.04); }
     if (b.groundP && b.groundP.type === 'fake' && b.groundP.trig == null) b.groundP.trig = T;   // bot's weight breaks tiles too
@@ -2778,7 +3125,7 @@ function updateSlapBots(dt) {
     let target = null;
     if (live) {
       if (b.wp >= r.length) target = { x: goal.x, z: goal.z, top: goal.top };
-      else { const p = r[b.wp]; target = { x: p.x, z: p.z, top: p.y + p.h / 2, p }; }
+      else { const e = r[b.wp], p = e.plat || e; target = { x: e.wx != null ? e.wx : p.x, z: e.wz != null ? e.wz : p.z, top: p.y + p.h / 2, p }; }
       // detour to slap an enemy who's right there
       if (foe && foeDist < 2.6 && foeDy < 1.2) target = { x: foe.pos.x, z: foe.pos.z, top: feet, chase: true };
       wish.set(target.x - b.pos.x, 0, target.z - b.pos.z);
@@ -2806,7 +3153,8 @@ function updateSlapBots(dt) {
     if (wish.lengthSq() > 0.01) b.face = Math.atan2(wish.x, wish.z);
     // slap the nearest enemy
     const can = live && T > b.sleepUntil && T > b.diamondUntil && b.onGround;
-    if (can && foe && foeDist <= G.reach && foeDy < 1.4 && T > b.slapReady) {
+    if (foe && foeDist <= G.reach && foeDy < 1.4) { if (!b.reachSince) { b.reachSince = T; b.react = 0.3 + Math.random() * 0.25; } } else b.reachSince = 0;
+    if (can && foe && foeDist <= G.reach && foeDy < 1.4 && T > b.slapReady && T - b.reachSince > b.react) {
       b.slapReady = T + G.cd + 0.35 + Math.random() * 0.4; b.slapAnim = 0.2; b.slapN = (b.slapN || 0) + 1; b.face = Math.atan2(foe.pos.x - b.pos.x, foe.pos.z - b.pos.z);
       slapHit({ bot: b }, foe, G.power, new THREE.Vector3(foe.pos.x - b.pos.x, 0, foe.pos.z - b.pos.z));
     }
@@ -3063,10 +3411,11 @@ function renderSlapMenu() {
   }
   $('slapGo').textContent = slapTeamSel === 1 ? 'DUEL A BOT' : `PLAY ${sizeLabel(slapTeamSel)} WITH BOTS`;
   const mg = $('slapMapGrid'); mg.innerHTML = '';
-  [[-1, '🎲 Random', 'surprise me', '#ffd23f'], ...SLAP_MAPS.map((M, i) => [i, M.name, M.ds, '#' + M.col.toString(16).padStart(6, '0')])].forEach(([i, name, ds, col]) => {
+  [[-1, '🎲 Random', 'surprise me', '#ffd23f'], ...SLAP_MAPS.map((M, i) => [i, M.name, M.ds, '#' + M.col.toString(16).padStart(6, '0'), M.sz])].forEach(([i, name, ds, col, sz]) => {
     const b = document.createElement('button'); b.className = 'vcard' + (slapMapSel === i ? ' mine' : '');
     const sw = document.createElement('div'); sw.className = 'sw'; sw.style.background = col;
     const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = name;
+    if (sz) { const t = document.createElement('b'); t.className = 'szTag ' + ({ BIG: 'big', GIGANTIC: 'giga', LONG: 'long' })[sz]; t.textContent = sz; nm.append(' ', t); }
     const d = document.createElement('span'); d.className = 'ds'; d.textContent = ds;
     b.append(sw, nm, d);
     b.addEventListener('click', () => { slapMapSel = i; sfx(700, 900, 0.08, 'square', 0.04); renderSlapMenu(); });
@@ -3094,17 +3443,26 @@ wearGlove();
    Each game runs its own player; the host's game also runs every bot and keeps the score.
    Positions, gloves and hits travel as presence. */
 const SM = { r: null, code: null, host: false, peers: [], unsub: [], sendT: 0, atkN: 0, atkQ: [], mt: 0, lastMt: null,
-             lastAtk: new Map(), slapN: 0, claim: 0, tm: null, ts: 1, lastScorer: '' };
+             lastAtk: new Map(), slapN: 0, claim: 0, tm: null, ts: 1, lastScorer: '', pref: null };
 const smOthers = () => SM.peers.filter(p => !(p.isMe && p.sameTab) && p.presence && typeof p.presence.nick === 'string');
 const smMe = () => SM.peers.find(p => p.isMe && p.sameTab);
 const smPeer = id => SM.peers.find(p => p.peer === id && p.presence && typeof p.presence.nick === 'string');
 function smHost() { const hs = SM.peers.filter(p => p.presence && p.presence.host === true).sort((a, b) => (a.peer < b.peer ? -1 : 1)); return hs[0] || null; }
-function smPlan(n) {     // who plays on which team: host first (BLUE), then everyone else alternating; extras watch
-  const me = smMe(), others = smOthers().map(p => p.peer).sort();
-  const ids = [me ? me.peer : 'host', ...others], tm = {}, used = [0, 0];
-  ids.forEach((id, i) => { const side = i % 2; if (used[side] < n) tm[id] = [side, used[side]++]; });
+// who plays on which team. Everyone can pick BLUE, RED or ANY; picks are honoured in join order (host first)
+// while that team has room, then everyone else fills whichever team is smaller. Extras watch. Bots fill the rest.
+function smRoster() {    // everyone in the room, host first, then by id: [{ peer, pref, me, pr }]
+  const me = smMe(), list = [];
+  if (me) list.push({ peer: me.peer, pref: SM.pref, me: true, host: SM.host, pr: { nick: myNick(), col: myCol, host: SM.host } });
+  for (const p of smOthers()) list.push({ peer: p.peer, pref: p.presence.tp === 0 || p.presence.tp === 1 ? p.presence.tp : null, me: false, host: p.presence.host === true, pr: p.presence });
+  return list.sort((a, b) => (a.host !== b.host ? (a.host ? -1 : 1) : a.peer < b.peer ? -1 : 1));
+}
+function planTeams(list, n) {
+  const tm = {}, used = [0, 0], rest = [];
+  for (const p of list) { if (p.pref != null && used[p.pref] < n) tm[p.peer] = [p.pref, used[p.pref]++]; else rest.push(p); }
+  for (const p of rest) { const side = used[0] <= used[1] ? 0 : 1, s2 = used[side] < n ? side : used[1 - side] < n ? 1 - side : -1; if (s2 >= 0) tm[p.peer] = [s2, used[s2]++]; }
   return { tm, used };
 }
+function smPlan(n) { return planTeams(smRoster(), n); }
 function smStatus(t) { $('sNote').textContent = t; }
 async function smJoin(code, asHost) {
   code = String(code || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 8);
@@ -3128,7 +3486,7 @@ async function smLeave() {
 function smSend() {
   if (!SM.r) return;
   const D = SL.duel, inDuel = mode === 'slap' && SL.online;
-  const pr = { nick: myNick(), col: myCol, host: SM.host, gl: myGlove, mt: SM.mt, map: SL.map, ts: SM.host ? slapTeamSel : 0,
+  const pr = { nick: myNick(), col: myCol, host: SM.host, tp: SM.pref, gl: myGlove, mt: SM.mt, map: SL.map, ts: SM.host ? slapTeamSel : 0,
                sr: D ? D.round : 0, ss: D ? D.state : 'menu', sc: D ? D.score : [0, 0], win: SM.claim, ls: SM.lastScorer,
                x: null, y: null, z: null, f: null, sa: SM.slapN, aq: SM.atkQ,
                dia: T < SL.diamondUntil, gh: T < SL.ghostUntil, slp: T < SL.sleepUntil };
@@ -3150,15 +3508,17 @@ function renderSlapRoom() {
   const h = smHost(), n = SM.host ? slapTeamSel : (h && Number(h.presence.ts)) || 1;
   const add = (name, col, tag, tcol) => { const li = document.createElement('li'); const d = document.createElement('span'); d.className = 'dot'; d.style.background = col; li.append(d, document.createTextNode(name)); if (tag) { const t = document.createElement('b'); t.textContent = '  ' + tag; t.style.color = tcol || '#fff'; li.appendChild(t); } ul.appendChild(li); };
   // preview of the teams (the host's game decides for real when it starts)
-  const me = smMe(), everyone = [...(me ? [me] : []), ...smOthers()];
-  const hostFirst = everyone.slice().sort((a, b) => (a.presence && a.presence.host ? -1 : b.presence && b.presence.host ? 1 : a.peer < b.peer ? -1 : 1));
-  const used = [0, 0];
-  for (let i = 0; i < hostFirst.length; i++) {
-    const p = hostFirst[i], side = i % 2, plays = used[side] < n; if (plays) used[side]++;
-    const isMe = me && p.peer === me.peer, pr = isMe ? { nick: myNick(), col: myCol, host: SM.host } : p.presence;
-    add(cleanName(pr.nick) + (isMe ? ' (you)' : '') + (pr.host ? ' 👑' : ''), RACE_COLORS[(Number(pr.col) | 0) % RACE_COLORS.length] || '#fff',
-        plays ? TEAM_NAME[side] : '(watching: teams full)', plays ? TEAM_COL[side] : '#aaa');
+  const roster = smRoster(), plan = planTeams(roster, n), used = plan.used;
+  for (const side of [0, 1, -1]) for (const p of roster) {
+    const t = plan.tm[p.peer], ps = t ? t[0] : -1; if (ps !== side) continue;
+    const pick = p.pref == null ? '' : p.pref === ps ? ' (picked)' : ` (wanted ${TEAM_NAME[p.pref]}: full)`;
+    add(cleanName(p.pr.nick) + (p.me ? ' (you)' : '') + (p.host ? ' 👑' : ''), RACE_COLORS[(Number(p.pr.col) | 0) % RACE_COLORS.length] || '#fff',
+        ps >= 0 ? TEAM_NAME[ps] + pick : '(watching: teams full)', ps >= 0 ? TEAM_COL[ps] : '#aaa');
   }
+  // team buttons: show your pick, and grey out a team that's already full of people who picked it
+  const taken = [0, 1].map(sd => roster.filter(p => !p.me && p.pref === sd).length);
+  $('sBlue').classList.toggle('mine', SM.pref === 0); $('sRed').classList.toggle('mine', SM.pref === 1); $('sAny').classList.toggle('mine', SM.pref == null);
+  $('sBlue').disabled = SM.pref !== 0 && taken[0] >= n; $('sRed').disabled = SM.pref !== 1 && taken[1] >= n;
   const bots = Math.max(0, n - used[0]) + Math.max(0, n - used[1]);
   $('sMode').textContent = `${sizeLabel(n)} · first to ${WIN_ROUNDS}${bots ? ` · ${bots} bot${bots > 1 ? 's fill' : ' fills'} the empty spot${bots > 1 ? 's' : ''}` : ''}${SM.host ? '' : ' · the host picks the size and course'}`;
   const iHost = SM.host || !h;
@@ -3309,7 +3669,7 @@ function friendHitMe(a, from) {
   if (a.k === 'pull') { P.vel.set(dir.x * 9, 3, dir.z * 9); P.grounded = false; SL.knockUntil = T + 0.4; SL.lastHitBy = { name: from }; SL.lastHitT = T; return; }
   powAt(P.pos, a.s ? 'SNOOZE!' : a.k === 'boom' ? 'BOOM!' : 'SLAP!', a.s ? '#b9a0ff' : '#ffd23f');
   noise(0.09, 2400, 0.28, 'bandpass'); sfx(520, 180, 0.07, 'square', 0.05);
-  P.vel.set(dir.x * KNOCK * power, 5 + 2.5 * power, dir.z * KNOCK * power); P.grounded = false; P.ground = null;
+  P.vel.set(dir.x * KNOCK * power, a.lo ? 2.5 + 1.2 * power : 5 + 2.5 * power, dir.z * KNOCK * power); P.grounded = false; P.ground = null;
   SL.knockUntil = T + 0.55; SL.lastHitBy = { name: from }; SL.lastHitT = T;
   if (a.s) { SL.sleepUntil = T + 3; taunt('💤 SNOOZED', '#b9a0ff', '3 seconds', 900); }
 }
@@ -3321,7 +3681,7 @@ function remoteHitBot(a, b, from) {          // host: a guest hit one of my bots
   if (T < b.diamondUntil) return;
   if (a.k === 'pull') { b.vel.set(dir.x * 9, 3, dir.z * 9); b.onGround = false; b.knockUntil = T + 0.4; return; }
   powAt(b.pos, a.s ? 'SNOOZE!' : a.k === 'boom' ? 'BOOM!' : 'SLAP!', a.s ? '#b9a0ff' : '#ffd23f');
-  b.vel.set(dir.x * KNOCK * power, 5 + 2.5 * power, dir.z * KNOCK * power); b.onGround = false; b.groundP = null; b.knockUntil = T + 0.55;
+  b.vel.set(dir.x * KNOCK * power, a.lo ? 2.5 + 1.2 * power : 5 + 2.5 * power, dir.z * KNOCK * power); b.onGround = false; b.groundP = null; b.knockUntil = T + 0.55;
   if (a.s) b.sleepUntil = T + 3;
 }
 function sendAtk(R, kind, power, dir, extra = {}, by = '') {
@@ -3338,6 +3698,10 @@ $('sJoinBtn').addEventListener('click', () => smJoin($('sCode').value, false));
 $('sCode').addEventListener('keydown', e => { if (e.key === 'Enter') smJoin($('sCode').value, false); });
 $('sStart').addEventListener('click', () => { resumeAudio(); smStartMatch(); });
 $('sLeave').addEventListener('click', () => smLeave());
+const pickTeam = t => { SM.pref = t; sfx(700, 900, 0.08, 'square', 0.04); smSend(); renderSlapRoom(); };
+$('sBlue').addEventListener('click', () => pickTeam(0));
+$('sRed').addEventListener('click', () => pickTeam(1));
+$('sAny').addEventListener('click', () => pickTeam(null));
 
 /* ---------- input ---------- */
 const keys = {};
